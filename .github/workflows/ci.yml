@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: [self-hosted, telesto]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
+      - name: Prepare patched Leptos vendor for cargo-audit
+        run: |
+          bash scripts/prepare-leptos-vendor.sh vendor
+          mkdir -p .cargo
+          cat > .cargo/config.toml <<'EOF'
+          [patch.crates-io]
+          either_of = { path = "vendor/either_of-0.1.9" }
+          leptos = { path = "vendor/leptos-0.8.23" }
+          reactive_graph = { path = "vendor/reactive_graph-0.2.16" }
+          reactive_stores = { path = "vendor/reactive_stores-0.4.4" }
+          tachys = { path = "vendor/tachys-0.2.19" }
+          EOF
+          cargo generate-lockfile
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo clippy --all-targets --features ssr -- -D warnings
+      - run: cargo clippy --target wasm32-unknown-unknown --features csr -- -D warnings
+      - run: cargo test
+      - run: cargo test --features ssr
+      - run: cargo install cargo-audit --locked
+      - run: cargo audit --deny warnings
