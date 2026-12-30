@@ -32,6 +32,9 @@ jobs:
           tachys = { path = "vendor/tachys-0.2.19" }
           EOF
           cargo generate-lockfile
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-bin: "false"
       - run: cargo fmt --all -- --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo clippy --all-targets --features ssr -- -D warnings
